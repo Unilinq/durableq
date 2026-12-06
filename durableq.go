@@ -57,7 +57,8 @@ type Config struct {
 	// Zero uses a third of LeaseDuration, which tolerates two missed beats.
 	HeartbeatInterval time.Duration
 	// HandlerTimeout bounds one attempt. A handler that overruns frees its
-	// worker slot and the item is retried.
+	// worker slot and the item is retried. A queue (WithTimeout) or a job
+	// step (StepTimeout) may set its own in place of this one.
 	HandlerTimeout time.Duration
 	// DrainTimeout is how long Stop waits for running handlers before handing
 	// their work back.
@@ -389,7 +390,12 @@ func (a *App) filterLabels() map[string][]string {
 }
 
 // poolConfig builds the runtime configuration shared by every worker.
-func (a *App) poolConfig(queue string, handler runtime.Handler, concurrency int) runtime.Config {
+// timeout is the queue's own HandlerTimeout (WithTimeout, StepTimeout); zero
+// or less uses the App's.
+func (a *App) poolConfig(queue string, handler runtime.Handler, concurrency int, timeout time.Duration) runtime.Config {
+	if timeout <= 0 {
+		timeout = a.cfg.HandlerTimeout
+	}
 	return runtime.Config{
 		Store:          a.cfg.Store,
 		Queue:          queue,
@@ -399,7 +405,7 @@ func (a *App) poolConfig(queue string, handler runtime.Handler, concurrency int)
 		PollInterval:   a.cfg.PollInterval,
 		PollJitter:     a.cfg.PollJitter,
 		LeaseDuration:  a.cfg.LeaseDuration,
-		HandlerTimeout: a.cfg.HandlerTimeout,
+		HandlerTimeout: timeout,
 		Clock:          a.cfg.Clock,
 		Logger:         a.cfg.Logger,
 		Metrics:        a.metrics,

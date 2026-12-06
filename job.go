@@ -74,6 +74,9 @@ type Step struct {
 	raw         any
 	concurrency int
 	policy      storage.Policy
+	// timeout bounds one attempt of the step (StepTimeout). Zero uses the
+	// App's Config.HandlerTimeout.
+	timeout time.Duration
 
 	// flushSize and flushInterval override the Config for a streaming step.
 	// Zero means use the Config.
@@ -95,6 +98,13 @@ func StepConcurrency(n int) StepOption { return func(s *Step) { s.concurrency = 
 
 // StepPolicy overrides the retry policy for work on this step's queue.
 func StepPolicy(p Policy) StepOption { return func(s *Step) { s.policy = p } }
+
+// StepTimeout bounds one attempt of this step's handler in place of the
+// App's Config.HandlerTimeout, for a step that legitimately runs longer (or
+// should be cut off sooner) than the rest. A handler that overruns it frees
+// its worker slot and the item is retried, as with HandlerTimeout. Zero or
+// less keeps the App's setting.
+func StepTimeout(d time.Duration) StepOption { return func(s *Step) { s.timeout = d } }
 
 // StepFlush overrides the flush config of a streaming step: the buffer is
 // committed when it holds size items, or when interval has passed since the
@@ -254,7 +264,8 @@ func (j *Job) wire() error {
 		}
 		q := j.app.Queue(step.queue,
 			WithConcurrency(step.concurrency),
-			WithPolicy(step.policy))
+			WithPolicy(step.policy),
+			WithTimeout(step.timeout))
 		if err := q.Work(h); err != nil {
 			return fmt.Errorf("durableq: job %q step %q: %w", j.name, step.id, err)
 		}

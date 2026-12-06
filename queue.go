@@ -24,6 +24,7 @@ type Queue struct {
 	mu          sync.Mutex
 	policy      storage.Policy
 	concurrency int
+	timeout     time.Duration
 	handler     runtime.Handler
 	pool        *runtime.Pool
 	heartbeat   *leasing.Heartbeater
@@ -46,6 +47,14 @@ func WithPolicy(p storage.Policy) QueueOption {
 // WithConcurrency sets how many handlers this process runs for the queue.
 func WithConcurrency(n int) QueueOption {
 	return func(q *Queue) { q.concurrency = n }
+}
+
+// WithTimeout bounds one attempt of this queue's handler in place of the
+// App's Config.HandlerTimeout. A handler that overruns it frees its worker
+// slot and the item is retried, as with HandlerTimeout. Zero or less keeps
+// the App's setting.
+func WithTimeout(d time.Duration) QueueOption {
+	return func(q *Queue) { q.timeout = d }
 }
 
 // Queue returns the named queue, creating it on first use. Calling it again
@@ -244,6 +253,7 @@ func (q *Queue) start(ctx context.Context, app *App) error {
 	q.mu.Lock()
 	handler := q.handler
 	concurrency := q.concurrency
+	timeout := q.timeout
 	q.mu.Unlock()
 
 	if handler == nil {
@@ -251,7 +261,7 @@ func (q *Queue) start(ctx context.Context, app *App) error {
 		return nil
 	}
 
-	pool, err := runtime.New(app.poolConfig(q.name, handler, concurrency))
+	pool, err := runtime.New(app.poolConfig(q.name, handler, concurrency, timeout))
 	if err != nil {
 		return err
 	}

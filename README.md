@@ -296,7 +296,7 @@ the item, which is what makes `-error-contains` replay useful after a fix.
 | `PollInterval` | 200ms | Latency against database load. Polls are jittered so workers do not stampede. |
 | `LeaseDuration` | 30s | How long after a crash before work is recovered. |
 | `HeartbeatInterval` | `LeaseDuration/3` | Tolerates two missed beats before an item is reclaimable. |
-| `HandlerTimeout` | 5m | A handler that overruns frees its worker slot and the item is retried. |
+| `HandlerTimeout` | 5m | A handler that overruns frees its worker slot and the item is retried. Per queue with `WithTimeout`, per step with `StepTimeout`. |
 | `DrainTimeout` | 30s | How long `Stop` waits before handing work back. |
 | `Retention` | 7 days | How long completed items are kept. `storage.RetentionNever` keeps them for ever; `storage.RetentionZero` sweeps them on the next pass. Dead-lettered items are never swept. |
 | `SweepBatch` | 1000 | Most items one sweep statement deletes. |
