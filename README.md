@@ -308,7 +308,10 @@ the item, which is what makes `-error-contains` replay useful after a fix.
 | `DefaultPolicy` | 5 attempts, 5s / 30s / 2m / 10m, 10% jitter | Per queue with `WithPolicy`, per step with `StepPolicy`. |
 
 The policy is snapshotted onto an item when it is enqueued, so changing a
-queue's policy never rewrites work already in flight.
+queue's policy never rewrites work already in flight. Timeouts are not:
+`HandlerTimeout`, `WithTimeout` and `StepTimeout` are each worker process's
+own setting, so during a rolling deploy an attempt gets the limit of
+whichever worker claimed it.
 
 ## Sweeping without losing counts
 

@@ -53,6 +53,11 @@ func WithConcurrency(n int) QueueOption {
 // App's Config.HandlerTimeout. A handler that overruns it frees its worker
 // slot and the item is retried, as with HandlerTimeout. Zero or less keeps
 // the App's setting.
+//
+// Like HandlerTimeout, and unlike the retry policy, it is not stored on the
+// item: each worker process bounds the attempts it runs by its own setting,
+// so during a rolling deploy an attempt gets the limit of whichever worker
+// claimed it.
 func WithTimeout(d time.Duration) QueueOption {
 	return func(q *Queue) { q.timeout = d }
 }

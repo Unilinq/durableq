@@ -104,6 +104,11 @@ func StepPolicy(p Policy) StepOption { return func(s *Step) { s.policy = p } }
 // should be cut off sooner) than the rest. A handler that overruns it frees
 // its worker slot and the item is retried, as with HandlerTimeout. Zero or
 // less keeps the App's setting.
+//
+// Like HandlerTimeout, and unlike the retry policy, it is not stored on the
+// item: each worker process bounds the attempts it runs by its own setting,
+// so during a rolling deploy an attempt gets the limit of whichever worker
+// claimed it.
 func StepTimeout(d time.Duration) StepOption { return func(s *Step) { s.timeout = d } }
 
 // StepFlush overrides the flush config of a streaming step: the buffer is
@@ -262,10 +267,13 @@ func (j *Job) wire() error {
 		if err != nil {
 			return fmt.Errorf("durableq: job %q step %q: %w", j.name, step.id, err)
 		}
-		q := j.app.Queue(step.queue,
-			WithConcurrency(step.concurrency),
-			WithPolicy(step.policy),
-			WithTimeout(step.timeout))
+		opts := []QueueOption{WithConcurrency(step.concurrency), WithPolicy(step.policy)}
+		if step.timeout > 0 {
+			// Only a step that sets one: a timeout given to the step's queue
+			// directly (App.Queue with WithTimeout) is not reset to zero.
+			opts = append(opts, WithTimeout(step.timeout))
+		}
+		q := j.app.Queue(step.queue, opts...)
 		if err := q.Work(h); err != nil {
 			return fmt.Errorf("durableq: job %q step %q: %w", j.name, step.id, err)
 		}
