@@ -296,7 +296,7 @@ the item, which is what makes `-error-contains` replay useful after a fix.
 | `PollInterval` | 200ms | Latency against database load. Polls are jittered so workers do not stampede. |
 | `LeaseDuration` | 30s | How long after a crash before work is recovered. |
 | `HeartbeatInterval` | `LeaseDuration/3` | Tolerates two missed beats before an item is reclaimable. |
-| `HandlerTimeout` | 5m | A handler that overruns frees its worker slot and the item is retried. |
+| `HandlerTimeout` | 5m | A handler that overruns frees its worker slot and the item is retried. Per queue with `WithTimeout`, per step with `StepTimeout`. |
 | `DrainTimeout` | 30s | How long `Stop` waits before handing work back. |
 | `Retention` | 7 days | How long completed items are kept. `storage.RetentionNever` keeps them for ever; `storage.RetentionZero` sweeps them on the next pass. Dead-lettered items are never swept. |
 | `SweepBatch` | 1000 | Most items one sweep statement deletes. |
@@ -308,7 +308,10 @@ the item, which is what makes `-error-contains` replay useful after a fix.
 | `DefaultPolicy` | 5 attempts, 5s / 30s / 2m / 10m, 10% jitter | Per queue with `WithPolicy`, per step with `StepPolicy`. |
 
 The policy is snapshotted onto an item when it is enqueued, so changing a
-queue's policy never rewrites work already in flight.
+queue's policy never rewrites work already in flight. Timeouts are not:
+`HandlerTimeout`, `WithTimeout` and `StepTimeout` are each worker process's
+own setting, so during a rolling deploy an attempt gets the limit of
+whichever worker claimed it.
 
 ## Sweeping without losing counts
 
